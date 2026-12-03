@@ -1,0 +1,99 @@
+@baseUrl = http://localhost:3000
+
+### 1. Створити склад (батьківська сутність для зв'язку 1:M)
+# @name createWarehouse
+POST {{baseUrl}}/warehouses
+Content-Type: application/json
+
+{
+  "name": "Склад №1 «Київ-Південь»",
+  "address": "м. Київ, вул. Промислова, 12"
+}
+
+### 2. Створити другий склад
+# @name createWarehouse2
+POST {{baseUrl}}/warehouses
+Content-Type: application/json
+
+{
+  "name": "Склад №2 «Львів-Захід»",
+  "address": "м. Львів, вул. Городоцька, 148"
+}
+
+### 3. Створити стандарт якості (довідник для зв'язку M:N)
+# @name createStandard
+POST {{baseUrl}}/standards
+Content-Type: application/json
+
+{
+  "code": "DSTU-B-V-2-7-46:2010",
+  "title": "ДСТУ Б В.2.7-46:2010. Цементи загальнобудівельного призначення",
+  "description": "Технічні умови для портландцементу"
+}
+
+### 4. Створити матеріал зі складом та існуючим стандартом
+# @name createCement
+POST {{baseUrl}}/materials
+Content-Type: application/json
+
+{
+  "title": "Цемент М500",
+  "price": 9.5,
+  "unitOfMeasure": "kg",
+  "weightPerUnitKg": 1,
+  "isHeavyCargo": false,
+  "warehouseId": "{{createWarehouse.response.body.id}}",
+  "standards": [
+    { "id": "{{createStandard.response.body.id}}" }
+  ]
+}
+
+### 5. Створити матеріал, який каскадно створює новий стандарт
+# @name createDrywall
+POST {{baseUrl}}/materials
+Content-Type: application/json
+
+{
+  "title": "Гіпсокартон 12.5 мм",
+  "price": 150,
+  "unitOfMeasure": "m2",
+  "weightPerUnitKg": 8.5,
+  "isHeavyCargo": false,
+  "warehouseId": "{{createWarehouse2.response.body.id}}",
+  "standards": [
+    {
+      "code": "DSTU-B-V-2-7-32:2011",
+      "title": "ДСТУ Б В.2.7-32:2011. Гіпсокартонні листи",
+      "description": "Створено каскадно через cascade: true"
+    }
+  ]
+}
+
+### 6. Отримати матеріал із вкладеними складом і стандартами (relations)
+GET {{baseUrl}}/materials/{{createCement.response.body.id}}
+
+### 7. Отримати всі склади з масивом матеріалів (зворотний бік 1:M)
+GET {{baseUrl}}/warehouses
+
+### 8. Отримати всі стандарти (перевірка каскадного створення)
+GET {{baseUrl}}/standards
+
+### 9. Фільтрація через QueryBuilder за зв'язаною M:N сутністю
+GET {{baseUrl}}/materials?standard=ДСТУ
+
+### 10. Повний список матеріалів зі зв'язками
+GET {{baseUrl}}/materials
+
+### 11. Оновити ціну та перелік стандартів матеріалу
+PATCH {{baseUrl}}/materials/{{createCement.response.body.id}}
+Content-Type: application/json
+
+{
+  "price": 10.25,
+  "standards": [
+    { "id": "{{createStandard.response.body.id}}" }
+  ]
+}
+
+### 12. Некоректний UUID — 400 Bad Request (ParseUUIDPipe)
+GET {{baseUrl}}/materials/123
